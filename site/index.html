@@ -5,53 +5,57 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <meta name="theme-color" content="#191b2e">
+  <meta name="theme-color" content="#11131b">
   <title>سیلیکون فلو پورتابل</title>
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=2">
   <script defer src="./store.js"></script>
-  <script defer src="./app.js"></script>
+  <script defer src="./app.js?v=2"></script>
 </head>
 <body>
   <div class="shell">
     <aside class="sidebar" aria-label="منوی اصلی">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <div><strong>سیلیکون فلو</strong><small>Silicon Flow Portable</small></div>
+        <div><strong>سیلیکون فلو</strong><small>PORTABLE</small></div>
       </div>
       <nav class="navigation">
-        <button id="board-tab" type="button" aria-pressed="true"><span aria-hidden="true">▦</span> برد پروژه‌ها</button>
-        <button id="manage-tab" type="button" aria-pressed="false"><span aria-hidden="true">⚙</span> مدیریت</button>
+        <button id="board-tab" type="button" aria-pressed="true"><span class="glyph glyph-board" aria-hidden="true"></span> برد پروژه‌ها</button>
+        <button id="manage-tab" type="button" aria-pressed="false"><span class="glyph glyph-tune" aria-hidden="true"></span> مدیریت</button>
       </nav>
       <section class="files" aria-label="فایل برد">
-        <p>تغییرات در این مرورگر ذخیره می‌شن.</p>
         <button id="export" class="button secondary" type="button">خروجی JSON</button>
-        <button id="import" class="button secondary" type="button">ورود فایل</button>
+        <button id="import" class="button secondary" type="button">ورود JSON</button>
         <input id="import-file" type="file" accept=".json,application/json" hidden>
       </section>
     </aside>
     <main>
+      <div class="workspace-bar">
+        <p id="workspace-path">فضای کار <span aria-hidden="true">/</span> <strong>برد پروژه‌ها</strong></p>
+        <p class="local-status"><span aria-hidden="true"></span> ذخیره در این مرورگر</p>
+      </div>
       <noscript><p class="notice error">برای استفاده از برد، جاوااسکریپت مرورگر رو فعال کنید.</p></noscript>
       <p class="notice" id="notice" role="status" hidden></p>
       <section id="board-view">
-        <header class="section-header">
-          <div><p class="eyebrow">فضای کار / برد پروژه‌ها</p><h1 id="board-title">برد پروژه‌ها</h1><p id="project-description" class="muted" dir="auto" hidden></p></div>
-          <button id="new-card" class="button primary" type="button" hidden>＋ کارت جدید</button>
+        <header class="section-header board-hero">
+          <div class="hero-art" aria-hidden="true"></div>
+          <div class="hero-copy"><h1 id="board-title">برد پروژه‌ها</h1><p id="project-description" class="muted" dir="auto" hidden></p></div>
+          <button id="new-card" class="button primary hero-action" type="button" hidden><span class="glyph glyph-plus" aria-hidden="true"></span> کارت جدید</button>
         </header>
         <div id="board-tools" class="toolbar" hidden>
           <label>پروژه <select id="projects"></select></label>
-          <label class="search"><span aria-hidden="true">⌕</span><input id="query" type="search" aria-label="جست‌وجوی کارت‌ها" placeholder="جست‌وجوی کارت‌ها"></label>
+          <label class="search"><span class="glyph glyph-search" aria-hidden="true"></span><input id="query" type="search" aria-label="جست‌وجوی کارت‌ها" placeholder="جست‌وجوی کارت‌ها"></label>
           <div class="progress"><progress id="progress" value="0" max="1" aria-label="پیشرفت پروژه"></progress><span id="progress-label"></span></div>
         </div>
         <div id="empty-board" class="empty-board">
-          <span class="empty-icon" aria-hidden="true">▦</span>
+          <div class="empty-art" aria-hidden="true"><span></span><span></span><span></span></div>
           <h2>هنوز پروژه‌ای ندارید</h2>
-          <button id="create-first" class="button primary" type="button">ساخت اولین پروژه</button>
+          <button id="create-first" class="button primary" type="button"><span class="glyph glyph-plus" aria-hidden="true"></span> ساخت اولین پروژه</button>
         </div>
         <div id="board" class="board" hidden></div>
       </section>
       <section id="manage-view" hidden>
         <header class="section-header">
-          <div><p class="eyebrow">فضای کار / تنظیمات</p><h1>مدیریت برد</h1></div>
+          <h1>مدیریت برد</h1>
         </header>
         <div class="admin-grid">
           <section class="panel">
@@ -84,9 +88,9 @@
   </dialog>
   <template id="lane-template">
     <section class="lane">
-      <header class="lane-header"><h2><span class="status-dot" aria-hidden="true"></span><span class="lane-name"></span><span class="count"></span></h2></header>
+      <header class="lane-header"><h2><span class="status-dot" aria-hidden="true"></span><span class="lane-name"></span></h2><span class="count"></span></header>
       <div class="lane-cards"></div>
-      <button class="add-card" type="button">＋ افزودن کارت</button>
+      <button class="add-card" type="button"><span class="glyph glyph-plus" aria-hidden="true"></span> افزودن کارت</button>
     </section>
   </template>
   <template id="card-template">

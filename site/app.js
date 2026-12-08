@@ -54,6 +54,7 @@
       get(id + "-tab").setAttribute("aria-pressed", String(id === name));
       get(id + "-view").hidden = id !== name;
     }
+    get("workspace-path").querySelector("strong").textContent = name === "board" ? "برد پروژه‌ها" : "مدیریت";
   }
 
   function selectedProject() {
@@ -155,7 +156,16 @@
     description.textContent = card.description;
     description.hidden = !card.description;
     const person = state.people.find(item => item.id === card.assignee);
-    element.querySelector(".assignee").textContent = person?.name ?? "بدون مسئول";
+    const assignee = element.querySelector(".assignee");
+    const avatar = document.createElement("span");
+    avatar.className = "avatar";
+    avatar.setAttribute("aria-hidden", "true");
+    if (person) {
+      avatar.textContent = Array.from(person.name.trim())[0];
+    } else {
+      avatar.classList.add("unassigned");
+    }
+    assignee.append(avatar, person?.name ?? "بدون مسئول");
     element.addEventListener("dragstart", event => {
       dragged = { ...card, revision: state.revision };
       event.dataTransfer.effectAllowed = "move";
