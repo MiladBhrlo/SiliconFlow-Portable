@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#191b2e">
+  <title>سیلیکون فلو پورتابل</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./store.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="منوی اصلی">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <div><strong>سیلیکون فلو</strong><small>Silicon Flow Portable</small></div>
+      </div>
+      <nav class="navigation">
+        <button id="board-tab" type="button" aria-pressed="true"><span aria-hidden="true">▦</span> برد پروژه‌ها</button>
+        <button id="manage-tab" type="button" aria-pressed="false"><span aria-hidden="true">⚙</span> مدیریت</button>
+      </nav>
+      <section class="files" aria-label="فایل برد">
+        <p>تغییرات در این مرورگر ذخیره می‌شن.</p>
+        <button id="export" class="button secondary" type="button">خروجی JSON</button>
+        <button id="import" class="button secondary" type="button">ورود فایل</button>
+        <input id="import-file" type="file" accept=".json,application/json" hidden>
+      </section>
+    </aside>
+    <main>
+      <noscript><p class="notice error">برای استفاده از برد، جاوااسکریپت مرورگر رو فعال کنید.</p></noscript>
+      <p class="notice" id="notice" role="status" hidden></p>
+      <section id="board-view">
+        <header class="section-header">
+          <div><p class="eyebrow">فضای کار / برد پروژه‌ها</p><h1 id="board-title">برد پروژه‌ها</h1><p id="project-description" class="muted" dir="auto" hidden></p></div>
+          <button id="new-card" class="button primary" type="button" hidden>＋ کارت جدید</button>
+        </header>
+        <div id="board-tools" class="toolbar" hidden>
+          <label>پروژه <select id="projects"></select></label>
+          <label class="search"><span aria-hidden="true">⌕</span><input id="query" type="search" aria-label="جست‌وجوی کارت‌ها" placeholder="جست‌وجوی کارت‌ها"></label>
+          <div class="progress"><progress id="progress" value="0" max="1" aria-label="پیشرفت پروژه"></progress><span id="progress-label"></span></div>
+        </div>
+        <div id="empty-board" class="empty-board">
+          <span class="empty-icon" aria-hidden="true">▦</span>
+          <h2>هنوز پروژه‌ای ندارید</h2>
+          <button id="create-first" class="button primary" type="button">ساخت اولین پروژه</button>
+        </div>
+        <div id="board" class="board" hidden></div>
+      </section>
+      <section id="manage-view" hidden>
+        <header class="section-header">
+          <div><p class="eyebrow">فضای کار / تنظیمات</p><h1>مدیریت برد</h1></div>
+        </header>
+        <div class="admin-grid">
+          <section class="panel">
+            <div class="panel-header"><h2>پروژه‌ها</h2><button id="new-project" class="button primary" type="button">＋ پروژه</button></div>
+            <div id="project-list"></div>
+          </section>
+          <section class="panel">
+            <div class="panel-header"><h2>اعضای فهرست</h2><button id="new-person" class="button primary" type="button">＋ عضو</button></div>
+            <p class="muted panel-note">اعضا برای تخصیص کارت هستن. این فهرست حساب ورود ایجاد نمی‌کنه.</p>
+            <div id="person-list"></div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="editor-form">
+      <div class="panel-header"><h2 id="editor-title"></h2><button id="close-editor" type="button" class="icon" aria-label="بستن">×</button></div>
+      <p id="editor-error" class="notice error" role="alert" hidden></p>
+      <div id="editor-fields" class="form-stack"></div>
+      <div class="form-actions"><button type="submit" class="button primary">ذخیره</button><button type="button" class="button secondary" id="cancel-editor">انصراف</button><button type="button" class="button danger" id="delete-card" hidden>حذف کارت</button></div>
+    </form>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-message" class="muted"></p>
+      <div class="form-actions"><button value="cancel" class="button secondary" autofocus>انصراف</button><button value="confirm" class="button danger">تأیید</button></div>
+    </form>
+  </dialog>
+  <template id="lane-template">
+    <section class="lane">
+      <header class="lane-header"><h2><span class="status-dot" aria-hidden="true"></span><span class="lane-name"></span><span class="count"></span></h2></header>
+      <div class="lane-cards"></div>
+      <button class="add-card" type="button">＋ افزودن کارت</button>
+    </section>
+  </template>
+  <template id="card-template">
+    <article class="card" draggable="true">
+      <div class="card-meta"><span class="priority"></span><time dir="ltr"></time></div>
+      <button class="card-title" type="button" dir="auto"></button>
+      <p class="card-description" dir="auto"></p>
+      <div class="card-footer"><span class="assignee" dir="auto"></span></div>
+    </article>
+  </template>
+</body>
+</html>
