@@ -11,7 +11,10 @@
   let selected = "";
   let editing = null;
   let dragged = null;
+  let touchDrag = null;
+  let suppressedTouchHandle = null;
   let pending = false;
+  const board = get("board");
   const editor = get("editor");
   const confirmDialog = get("confirm");
 
@@ -50,6 +53,7 @@
   }
 
   function tab(name) {
+    if (name !== "board") clearTouchDrag();
     for (const id of ["board", "manage"]) {
       get(id + "-tab").setAttribute("aria-pressed", String(id === name));
       get(id + "-view").hidden = id !== name;
@@ -71,6 +75,7 @@
   }
 
   function renderBoard() {
+    clearTouchDrag();
     const project = selectedProject();
     get("board-title").textContent = project?.name ?? "برد پروژه‌ها";
     get("board-title").dir = "auto";
@@ -80,7 +85,8 @@
     for (const id of ["new-card", "board-tools", "board"]) get(id).hidden = !project;
     get("empty-board").hidden = Boolean(project);
     if (!project) {
-      get("board").replaceChildren();
+      delete board.dataset.project;
+      board.replaceChildren();
       return;
     }
 
@@ -94,7 +100,10 @@
     const filtered = cards.filter(card => (card.title + " " + card.description).toLocaleLowerCase("fa").includes(query))
       .sort((left, right) => order.get(right.priority) - order.get(left.priority));
     const lanes = store.statuses.map(status => lane(status, filtered.filter(card => card.status === status), project.id));
-    get("board").replaceChildren(...lanes);
+    const scrollLeft = board.dataset.project === project.id ? board.scrollLeft : 0;
+    board.dataset.project = project.id;
+    board.replaceChildren(...lanes);
+    board.scrollLeft = scrollLeft;
   }
 
   function lane(status, cards, projectId) {
@@ -121,13 +130,7 @@
       element.classList.remove("drop-target");
       const source = dragged;
       dragged = null;
-      if (source.status === status) return;
-      void commit(current => {
-        const card = current.cards.find(item => item.id === source.id);
-        const project = current.projects.find(item => item.id === projectId);
-        if (!card || card.projectId !== projectId || !project || project.archived) return unavailable();
-        card.status = status;
-      }, "کارت جابه‌جا شد.", source.revision);
+      moveCard(source, status);
     });
     const children = cards.map(cardNode);
     if (!children.length) {
@@ -152,6 +155,24 @@
     const title = element.querySelector(".card-title");
     title.textContent = card.title;
     title.addEventListener("click", () => openEditor("card", card));
+    const handle = element.querySelector(".drag-handle");
+    handle.setAttribute("aria-label", "جابه‌جایی کارت " + card.title);
+    handle.addEventListener("click", event => {
+      if (event.detail !== 0 && suppressedTouchHandle === handle) return;
+      openEditor("card", card);
+      get("editor-form").elements.status.focus();
+    });
+    handle.addEventListener("pointerdown", event => startTouchDrag(event, card, element));
+    handle.addEventListener("pointermove", moveTouchDrag);
+    handle.addEventListener("pointerup", endTouchDrag);
+    function cancelPointer(event) {
+      if (touchDrag?.pointerId === event.pointerId) clearTouchDrag();
+    }
+    handle.addEventListener("pointercancel", cancelPointer);
+    handle.addEventListener("lostpointercapture", cancelPointer);
+    handle.addEventListener("contextmenu", event => {
+      if (touchDrag?.handle === handle) event.preventDefault();
+    });
     const description = element.querySelector(".card-description");
     description.textContent = card.description;
     description.hidden = !card.description;
@@ -176,6 +197,111 @@
       document.querySelectorAll(".drop-target").forEach(lane => lane.classList.remove("drop-target"));
     });
     return element;
+  }
+
+  function moveCard(source, status) {
+    if (source.status === status) return;
+    void commit(current => {
+      const card = current.cards.find(item => item.id === source.id);
+      const project = current.projects.find(item => item.id === source.projectId);
+      if (!card || card.projectId !== source.projectId || !project || project.archived) return unavailable();
+      card.status = status;
+    }, "کارت جابه‌جا شد.", source.revision);
+  }
+
+  function startTouchDrag(event, card, element) {
+    suppressedTouchHandle = null;
+    if (!["touch", "pen"].includes(event.pointerType) || !event.isPrimary || touchDrag || pending) return;
+    const handle = event.currentTarget;
+    handle.setPointerCapture(event.pointerId);
+    element.draggable = false;
+    touchDrag = {
+      pointerId: event.pointerId, handle, element,
+      source: { ...card, revision: state.revision },
+      startX: event.clientX, startY: event.clientY,
+      x: event.clientX, y: event.clientY,
+      target: null, preview: null, frame: 0, lastFrame: 0
+    };
+  }
+
+  function moveTouchDrag(event) {
+    const drag = touchDrag;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    if (!drag.preview) {
+      if (Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < 7) return;
+      drag.preview = document.createElement("div");
+      drag.preview.className = "drag-preview";
+      drag.preview.setAttribute("aria-hidden", "true");
+      drag.preview.dir = "auto";
+      drag.preview.textContent = drag.source.title;
+      document.body.append(drag.preview);
+      board.classList.add("touch-dragging");
+      drag.element.classList.add("touch-drag-source");
+      drag.frame = requestAnimationFrame(scrollDuringDrag);
+    }
+    const halfWidth = drag.preview.offsetWidth / 2;
+    const x = Math.max(halfWidth, Math.min(innerWidth - halfWidth, drag.x));
+    const y = Math.max(drag.preview.offsetHeight + 10, drag.y);
+    drag.preview.style.transform = `translate(${x}px, ${y}px) translate(-50%, calc(-100% - 10px))`;
+    updateTouchTarget(drag);
+  }
+
+  function updateTouchTarget(drag) {
+    const bounds = board.getBoundingClientRect();
+    let target = null;
+    if (drag.x >= bounds.left && drag.x < bounds.right && drag.y >= bounds.top && drag.y < bounds.bottom) {
+      target = Array.from(board.children).find(lane => {
+        const { left, right } = lane.getBoundingClientRect();
+        return drag.x >= left && drag.x < right;
+      }) ?? null;
+    }
+    if (drag.target === target) return;
+    drag.target?.classList.remove("drop-target");
+    drag.target = target;
+    if (target?.dataset.status !== drag.source.status) target?.classList.add("drop-target");
+  }
+
+  function scrollDuringDrag(time) {
+    const drag = touchDrag;
+    const { top, bottom, left, right } = board.getBoundingClientRect();
+    const edge = 48;
+    if (drag.y >= top && drag.y < bottom && drag.x >= left && drag.x < right) {
+      const speed = Math.max(0, edge - (right - drag.x)) - Math.max(0, edge - (drag.x - left));
+      const elapsed = drag.lastFrame ? Math.min(time - drag.lastFrame, 32) : 16;
+      const before = board.scrollLeft;
+      board.scrollLeft += speed * elapsed / 90;
+      if (board.scrollLeft !== before) updateTouchTarget(drag);
+    }
+    drag.lastFrame = time;
+    drag.frame = requestAnimationFrame(scrollDuringDrag);
+  }
+
+  function endTouchDrag(event) {
+    const drag = touchDrag;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (drag.preview) {
+      moveTouchDrag(event);
+      suppressedTouchHandle = drag.handle;
+      const status = drag.target?.dataset.status;
+      if (status) moveCard(drag.source, status);
+    }
+    clearTouchDrag();
+  }
+
+  function clearTouchDrag() {
+    if (!touchDrag) return;
+    const drag = touchDrag;
+    touchDrag = null;
+    cancelAnimationFrame(drag.frame);
+    drag.preview?.remove();
+    drag.target?.classList.remove("drop-target");
+    drag.element.classList.remove("touch-drag-source");
+    drag.element.draggable = true;
+    board.classList.remove("touch-dragging");
+    if (drag.handle.hasPointerCapture(drag.pointerId))
+      drag.handle.releasePointerCapture(drag.pointerId);
   }
 
   function renderManage() {
